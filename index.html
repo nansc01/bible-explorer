@@ -11,7 +11,24 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=2">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=2">
 <meta name="theme-color" content="#060914">
-<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}
+/* verses inside the citation popup */
+.pop .sheet{max-height:calc(100dvh - 2rem);overflow:auto;overscroll-behavior:contain}
+.pop-vs{display:grid;gap:.45rem}
+.pop-q{margin:.1rem 0 0;padding:.75rem .95rem;border-left:3px solid var(--gold);border-radius:0 14px 14px 0;background:color-mix(in srgb,var(--gold) 9%,transparent);
+  font:400 1.06rem/1.62 var(--f-body);color:var(--ink)}
+.pop-q sup{font:700 .62rem var(--f-label);color:var(--gold);margin-right:.22rem;vertical-align:.45em}
+.pop-more{font:600 .8rem var(--f-label);color:var(--muted);white-space:nowrap}
+.pop-vl{margin:0;font:500 .85rem var(--f-label);color:var(--muted)}
+.pop-src{margin:0;font:500 .74rem/1.45 var(--f-label);color:var(--muted)}
+.pop-src a{color:var(--gold);text-decoration:underline;text-underline-offset:2px}
+.pop-sl{display:none;font:700 .66rem var(--f-label);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:.35rem}
+.pop .sheet.has-vs .pop-sl{display:block}
+.pop .sheet.has-vs #popSay{margin:0;font-size:.95rem;line-height:1.55;color:color-mix(in srgb,var(--ink) 82%,transparent)}
+.pop-acts{display:flex;flex-wrap:wrap;gap:.5rem}
+.pop-acts .sp-chip{flex:1 1 12rem;justify-content:center;margin:0;height:2.4rem;font-size:.8rem}
+.pop-acts .pop-rd{border-color:var(--gold);color:var(--gold)}
+</style>
 </head>
 <body>
 
@@ -12376,11 +12393,11 @@ addEventListener("resize", upd); upd();
       const inner = p.split(/(\u0001\d+\u0002)/).map(seg => { const m = seg.match(/^\u0001(\d+)\u0002$/); if (m) return { v: +m[1] }; return { t: seg }; });
       let out = "", openV = 0; if (inner[0] && !inner[0].v && carry) { openV = carry; const keys = cited[bk + "|" + c + "|" + carry]; out += `<span class="rd-v${keys ? " hit" : ""}" data-v="${carry}"${keys ? ` data-keys="${keys.join(" ")}" tabindex="0" role="button"` : ""}>`; }
       inner.forEach(s => { if (s.v) { if (openV) out += "</span>"; openV = s.v; const keys = cited[bk + "|" + c + "|" + s.v]; if (keys) nCited++;
-          out += `<span class="rd-v${keys ? " hit" : ""}" data-v="${s.v}"${keys ? ` data-keys="${keys.join(" ")}" tabindex="0" role="button" title="In this tab · tap for the NIV wording"` : ""}><sup>${s.v}</sup>`; }
+          out += `<span class="rd-v${keys ? " hit" : ""}" data-v="${s.v}"${keys ? ` data-keys="${keys.join(" ")}" tabindex="0" role="button" title="In this tab · tap to see it with its summary"` : ""}><sup>${s.v}</sup>`; }
         else out += esc(s.t).replace(/\u2028/g, '<br class="rd-ln">'); });
       if (openV) { out += "</span>"; carry = openV; }
       return `<p class="${poetry ? "rd-poem" : ""}">${out.replace(/^(<br class="rd-ln">)+/, "")}</p>`; }).join("");
-    text.innerHTML = `${nCited ? `<p class="rd-hint"><span class="rd-sw"></span> Underlined verses are the ones this tab quotes. Tap one for the exact NIV wording.</p>` : ""}${html}
+    text.innerHTML = `${nCited ? `<p class="rd-hint"><span class="rd-sw"></span> Underlined verses are the ones this tab quotes. Tap one to see how this tab explains it.</p>` : ""}${html}
       <p class="rd-src">Text: World English Bible, public domain. It uses the name <i>Yahweh</i> where the NIV has “the LORD”. For the NIV wording, tap <b>Read in NIV</b> or any gold reference in the tab.</p>`;
     if (scrollV) { const el = $(`.rd-v[data-v="${scrollV}"]`, text); if (el) { body.scrollTop = el.offsetTop - 80; el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 2200); return; } }
     body.scrollTop = 0; };
@@ -12447,6 +12464,45 @@ addEventListener("resize", upd); upd();
   addEventListener("keydown", e => { if ((e.key === "r" || e.key === "R") && !e.metaKey && !e.ctrlKey && !e.altKey && !document.body.classList.contains("rd-open")
     && !(e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) && fl.classList.contains("on")) { e.preventDefault(); fl.click(); } });
   q();
+
+  // ---------- citation popup: show the verses themselves ----------
+  const popEl = document.getElementById("pop");
+  if (popEl && typeof openCite === "function" && !popEl.dataset.vs) { popEl.dataset.vs = 1;
+    const sh = $(".sheet", popEl), say = $("#popSay"), note = $("#popNote");
+    const vs = document.createElement("div"); vs.className = "pop-vs"; vs.id = "popVs"; vs.hidden = true; say.before(vs);
+    const sl = document.createElement("span"); sl.className = "pop-sl"; sl.textContent = "In short"; say.before(sl);
+    const acts = document.createElement("div"); acts.className = "pop-acts"; note.after(acts);
+    const rdb = document.createElement("button"); rdb.type = "button"; rdb.className = "sp-chip pop-rd"; acts.append(rdb);
+    const addb = $(".sp-popadd", sh); if (addb) acts.append(addb);
+    const tabFor = (bk, c) => { const cur = $(".tabpane:not([hidden])"), ok = t => chaptersFor(t).some(x => x[0] === bk && x[1] === c);
+      const ct = cur && BUILT.find(b => b.tab === cur.dataset.tab); if (ct && ok(ct)) return ct.tab;
+      const any = BUILT.find(ok) || BUILT.find(t => t.book === bk) || (ct || BUILT[0]); return any.tab; };
+    const PARA = String.fromCharCode(182), LS = String.fromCharCode(0x2028), M1 = String.fromCharCode(1), M2 = String.fromCharCode(2);
+    const versesOf = (B, bk, c) => { const raw = (B[keyOf(bk)] || {})[c]; if (!raw) return null; const out = {};
+      const parts = raw.split(PARA).join(" ").split(new RegExp(M1 + "(\\d+)" + M2));
+      for (let i = 1; i < parts.length; i += 2) out[+parts[i]] = ((out[+parts[i]] || "") + parts[i + 1]);
+      Object.keys(out).forEach(k => { out[k] = out[k].replace(/[ \t]+/g, " ").split(LS).map(x => x.trim()).filter(Boolean).join(LS); }); return out; };
+    const base = openCite; let ticket = 0;
+    openCite = function (id) { base.apply(this, arguments); const s = SOURCES[id]; if (!s) return; const my = ++ticket;
+      const r = parseRef(s.ref); vs.hidden = true; vs.innerHTML = ""; sh.classList.remove("has-vs"); note.hidden = false;
+      if (!r) { rdb.hidden = true; return; }
+      rdb.hidden = false; rdb.textContent = `Read all of ${label(r.bk, r.ch)}`;
+      const v0 = r.v1; rdb.onclick = () => { if (typeof closeCite === "function") closeCite(); window.openReader(tabFor(r.bk, r.ch), r.bk, r.ch, v0 || undefined); };
+      const whole = !r.v1; if (whole) { r.v1 = 1; r.v2 = 999; r.ch2 = r.ch; }
+      vs.hidden = false; vs.innerHTML = `<p class="pop-vl">Opening the verses…</p>`;
+      (async () => { let B; try { B = await load(); } catch (e) { if (my === ticket) vs.hidden = true; return; } if (my !== ticket) return;
+        const items = []; for (let c = r.ch; c <= r.ch2; c++) { const m = versesOf(B, r.bk, c); if (!m) continue;
+          const from = c === r.ch ? r.v1 : 1, to = c === r.ch2 ? r.v2 : Math.max(...Object.keys(m).map(Number));
+          for (let v = from; v <= Math.min(to, Math.max(...Object.keys(m).map(Number))); v++) if (m[v]) items.push([c, v, m[v]]); }
+        if (!items.length) { vs.hidden = true; return; }
+        const CAP = 10, show = whole ? items.slice(0, 4) : items.length > CAP + 2 ? items.slice(0, 8) : items, more = items.length - show.length, multi = r.ch2 !== r.ch;
+        const txt = show.map(([c, v, t]) => `<span class="pop-v"><sup>${multi ? c + ":" : ""}${v}</sup>${esc(t).split(LS).join("<br>")}</span>`).join(" ");
+        const yh = show.some(x => /Yahweh/.test(x[2]));
+        const gw = `https://www.biblegateway.com/passage/?search=${encodeURIComponent(s.ref.replace(/[–—]/g, "-"))}&version=NIV`;
+        vs.innerHTML = `<blockquote class="pop-q">${txt}${more ? ` <span class="pop-more">… ${more} more verse${more > 1 ? "s" : ""}</span>` : ""}</blockquote>
+          <p class="pop-src">World English Bible, public domain${yh ? " (it says <i>Yahweh</i> where the NIV has “the LORD”)" : ""}. NIV wording: page ${s.page} of your PDF, or <a href="${gw}" target="_blank" rel="noopener">BibleGateway ↗</a></p>`;
+        sh.classList.add("has-vs"); note.hidden = true; })(); };
+  }
   window.openReader = (tab, bk, c, v) => { const p = document.getElementById("tab-" + tab); if (p) open(p, bk, c, v); };
 })();
 
